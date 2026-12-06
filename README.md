@@ -34,7 +34,8 @@ python evaluate.py --config configs/vklsvd_k3.yaml --checkpoint checkpoints/vkls
 ```
 
 The second command downloads the processed dataset splits to `data/processed/` and the
-pre-trained checkpoints to `checkpoints/`. The third command then evaluates the
+pre-trained checkpoints from Hugging Face to `checkpoints/` (with a Google Drive
+fallback if the Hub download fails). The third command then evaluates the
 `vklsvd_k3` checkpoint on the corresponding test split and prints `MSE 480.0518 / MAE
 15.7046 / XAUC 0.6202`, which is the `vklsvd_k3` row in the results table. Replacing the
 config and the checkpoint with any of the other seven `<dataset>_k<K>` pairs reproduces
@@ -55,9 +56,10 @@ brings together the paper and all released models:
 | VK-LSVD | [K3](https://huggingface.co/glvsks/HEGM-VK-LSVD-K3) | [K6](https://huggingface.co/glvsks/HEGM-VK-LSVD-K6) | [K9](https://huggingface.co/glvsks/HEGM-VK-LSVD-K9) | [K12](https://huggingface.co/glvsks/HEGM-VK-LSVD-K12) |
 
 Each model repository includes `last.ckpt`, its corresponding `config.yaml`, and a
-model card with reproduction instructions. Download the processed splits with
-`python scripts/download_artifacts.py --splits`, place the selected checkpoint at
-`checkpoints/<dataset>_k<K>/last.ckpt`, and follow [Evaluation](#evaluation).
+model card with reproduction instructions. Run
+`python scripts/download_artifacts.py --checkpoints` to download all eight checkpoints
+from the Hub into `checkpoints/<dataset>_k<K>/last.ckpt`. Download the processed splits
+with `python scripts/download_artifacts.py --splits` and follow [Evaluation](#evaluation).
 
 ## Results
 
@@ -114,10 +116,12 @@ exactly; use Option B to rebuild the splits from the original sources.
 
 ### Option A — Download processed splits and checkpoints
 
-`scripts/download_artifacts.py` fetches two archives from Google Drive with `gdown` and
-unpacks them in place: `splits.zip` into `data/processed/` (the dataset splits used by
-the model) and `checkpoints.zip` into `checkpoints/` (the pre-trained models behind
-the [results table](#results)).
+`scripts/download_artifacts.py` downloads the pre-trained checkpoints from the eight
+[Hugging Face model repositories](#pretrained-checkpoints) with `huggingface_hub` into
+`checkpoints/`. If a Hub download fails, it falls back to the original Google Drive
+`checkpoints.zip` archive. The processed dataset splits are still downloaded from
+Google Drive with `gdown` and unpacked from `splits.zip` into `data/processed/`.
+Both checkpoint sources use the same layout for the [results table](#results).
 
 ```bash
 python scripts/download_artifacts.py --all          # both splits and checkpoints

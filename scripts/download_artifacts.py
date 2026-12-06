@@ -19,6 +19,13 @@ import shutil
 SPLITS_FILE_ID = "1z1jjwJrJFOpwD-jf4Dmy-LSMNkno2XxZ"
 CHECKPOINTS_FILE_ID = "1fyrOO0mhnT6cjKUofwRIE1mkQW5nSwB0"
 
+# Hugging Face model repositories, keyed by the local checkpoint directory.
+CHECKPOINT_REPOS = {
+    f"{dataset}_k{k}": f"glvsks/HEGM-{hub_dataset}-K{k}"
+    for dataset, hub_dataset in (("kuairec", "KuaiRec"), ("vklsvd", "VK-LSVD"))
+    for k in (3, 6, 9, 12)
+}
+
 
 def check_gdown():
     try:
@@ -102,12 +109,25 @@ def download_splits():
 def download_checkpoints():
     print("\nDownloading pre-trained checkpoints...")
 
-    if not CHECKPOINTS_FILE_ID:
-        print("Error: CHECKPOINTS_FILE_ID is not set.")
-        print("Please edit scripts/download_artifacts.py and set CHECKPOINTS_FILE_ID.")
-        return False
+    try:
+        from huggingface_hub import hf_hub_download
 
-    success, files = download_and_extract(CHECKPOINTS_FILE_ID, "checkpoints", "checkpoints.zip")
+        files = []
+        for name, repo_id in CHECKPOINT_REPOS.items():
+            print(f"Downloading {repo_id} from Hugging Face...")
+            hf_hub_download(
+                repo_id=repo_id,
+                filename="last.ckpt",
+                local_dir=os.path.join("checkpoints", name),
+            )
+            files.append(f"{name}/last.ckpt")
+        success = True
+    except Exception as e:
+        print(f"Warning: Could not download checkpoints from Hugging Face: {e}")
+        print("Falling back to the Google Drive checkpoint archive...")
+        success, files = download_and_extract(
+            CHECKPOINTS_FILE_ID, "checkpoints", "checkpoints.zip"
+        )
 
     if success:
         print(f"Checkpoints: {len(files)}")
@@ -121,7 +141,10 @@ def download_checkpoints():
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Download HEGM artifacts from Google Drive")
+    parser = argparse.ArgumentParser(
+        description="Download HEGM splits from Google Drive and checkpoints from Hugging Face "
+        "(with a Google Drive fallback)"
+    )
     parser.add_argument("--splits", action="store_true", help="Download processed dataset splits")
     parser.add_argument("--checkpoints", action="store_true", help="Download pre-trained checkpoints")
     parser.add_argument("--all", action="store_true", help="Download everything")
@@ -129,17 +152,23 @@ def main():
 
     if not args.splits and not args.checkpoints and not args.all:
         parser.print_help()
-        print("\nNote: Set SPLITS_FILE_ID and CHECKPOINTS_FILE_ID in the script before use.")
-        return
+        return 0
 
+    success = True
     if args.splits or args.all:
-        download_splits()
+        if not download_splits():
+            success = False
 
     if args.checkpoints or args.all:
-        download_checkpoints()
+        if not download_checkpoints():
+            success = False
 
-    print("\nDone.")
+    if success:
+        print("\nDone.")
+        return 0
+    print("\nError: Some artifacts could not be downloaded.")
+    return 1
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
